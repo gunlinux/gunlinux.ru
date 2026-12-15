@@ -60,6 +60,9 @@ impl IntoResponse for WebError {
             WebError::Conflict(_) => StatusCode::CONFLICT,
             WebError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
+        if status == StatusCode::INTERNAL_SERVER_ERROR {
+            tracing::error!(error = %self, "request failed");
+        }
         (status, self.to_string()).into_response()
     }
 }
