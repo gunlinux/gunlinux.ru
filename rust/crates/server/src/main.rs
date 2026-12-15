@@ -20,13 +20,37 @@ use web::cache::Cache;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
+    let settings = Arc::new(web::settings::get_settings().clone());
+
+    // Error reporting is opt-in: unset/empty SENTRY_DSN keeps it disabled.
+    let _sentry = settings
+        .sentry_dsn
+        .as_deref()
+        .filter(|dsn| !dsn.is_empty())
+        .map(|dsn| {
+            // sentry's reqwest uses rustls without a bundled provider; the
+            // workspace already compiles `ring` (via sqlx/rustls).
+            #[allow(deprecated)]
+            let _ = rustls::crypto::ring::default_provider().install_default();
+            let mut options = sentry::ClientOptions::new().environment(settings.env.clone());
+            if let Some(release) = sentry::release_name!() {
+                options = options.release(release);
+            }
+            sentry::init((dsn.to_string(), options))
+        });
+
+    use tracing_subscriber::prelude::*;
+
+    tracing_subscriber::registry()
+        .with(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
+        .with(tracing_subscriber::fmt::layer())
+        .with(
+            sentry::integrations::tracing::ErrorLayer::new()
+                .with_filter(tracing_subscriber::filter::LevelFilter::ERROR),
+        )
         .init();
-
-    let settings = Arc::new(web::settings::get_settings().clone());
 
     // PostgreSQL only (SQLite support was removed). DATABASE_URL is required —
     // the server has no embedded-DB fallback; production and dev both supply

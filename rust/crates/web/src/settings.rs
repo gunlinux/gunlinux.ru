@@ -26,6 +26,8 @@ pub struct Settings {
     pub jwt_expire_minutes: i64,
     /// Response-cache backend: Redis URL when set, in-memory cache otherwise.
     pub redis_url: Option<String>,
+    /// Sentry DSN; error reporting is disabled when unset.
+    pub sentry_dsn: Option<String>,
 }
 
 impl Default for Settings {
@@ -38,6 +40,7 @@ impl Default for Settings {
             jwt_algorithm: "HS256".to_string(),
             jwt_expire_minutes: 60 * 24,
             redis_url: None,
+            sentry_dsn: None,
         }
     }
 }
@@ -84,5 +87,6 @@ mod tests {
         assert_eq!(s.jwt_algorithm, "HS256");
         assert_eq!(s.jwt_expire_minutes, 1440);
         assert_eq!(s.redis_url, None);
+        assert_eq!(s.sentry_dsn, None);
     }
 }

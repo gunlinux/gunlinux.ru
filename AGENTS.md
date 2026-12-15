@@ -146,7 +146,7 @@ layer** (see Deployment) or both gates fail.
 
 `web/src/settings.rs` (config + dotenvy, cached in a `OnceLock`): `ENV`,
 `SECRET_KEY`, `YANDEX_VERIFICATION`, `REDIS_URL` (cache backend), `JWT_ALGORITHM`,
-`JWT_EXPIRE_MINUTES`. Server: `DATABASE_URL` (required — no default;
+`JWT_EXPIRE_MINUTES`, `SENTRY_DSN` (optional; Sentry error reporting disabled when unset). Server: `DATABASE_URL` (required — no default;
 `postgres://` URL), `BIND_ADDR` (default `0.0.0.0:8000`), `STATIC_DIR`
 (default `app/static`), `RUST_LOG` (default `info`). `database_url` in
 settings is informational only — `server` owns the real connection. The repo

@@ -63,6 +63,7 @@ only — SQLite support was removed) and is usually supplied by the repo `.env`
 | `REDIS_URL`          | *(unset)*                     | Response-cache backend: Redis/Valkey URL when set (e.g. `redis://:pass@127.0.0.1:6379`); in-memory cache otherwise |
 | `JWT_ALGORITHM`      | `HS256`                        | JWT signing algorithm                                |
 | `JWT_EXPIRE_MINUTES` | `1440`                         | JWT lifetime in minutes                              |
+| `SENTRY_DSN`         | *(unset — reporting disabled)* | Sentry DSN (`https://<key>@bugs.gunlinux.ru/<id>`); when set, panic/ERROR events are sent |
 
 A `.env` file in the working directory is also loaded (via `dotenvy`).
 
