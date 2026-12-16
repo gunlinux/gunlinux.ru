@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use axum::extract::{MatchedPath, Request, State};
+use axum::http::header;
 use axum::middleware::Next;
 use axum::response::Response;
 use chrono::{SecondsFormat, Utc};
@@ -40,59 +41,95 @@ pub async fn track_request(
         .settings
         .sentry_dsn
         .as_deref()
-        .filter(|dsn| !dsn.is_empty());
+        .filter(|dsn| !dsn.is_empty())
+        .map(str::to_owned);
     let Some(dsn) = dsn else {
         return next.run(request).await;
     };
 
-    let sample = Uuid::new_v4();
-    let rate = state.settings.sentry_traces_sample_rate;
-    let sampled = rate >= 1.0 || f32::from(sample.as_bytes()[0]) / 256.0 < rate;
-
+    let host = request
+        .headers()
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string)
+        .unwrap_or_else(|| "gunlinux.ru".to_string());
+    let host = host.split(':').next().unwrap_or("gunlinux.ru");
+    let host = if host == "127.0.0.1" || host == "localhost" {
+        "gunlinux.ru"
+    } else {
+        host
+    };
     let method = request.method().as_str().to_string();
     let route = request
         .extensions()
         .get::<MatchedPath>()
         .map(|path| path.as_str().to_string())
         .unwrap_or_else(|| request.uri().path().to_string());
+    let name = format!("{host} {route}");
 
     let start = Instant::now();
     let response = next.run(request).await;
-    if !sampled || rate <= 0.0 {
-        return response;
-    }
-
-    let envelope = build_envelope(
-        dsn,
-        &method,
-        &route,
-        start.elapsed().as_secs_f64(),
-        status_name(response.status()),
+    record_transaction(
+        &dsn,
         &state.settings.env,
-        sample,
+        state.settings.sentry_traces_sample_rate,
+        &name,
+        "http.server",
+        &method,
+        status_name(response.status()),
+        start.elapsed().as_secs_f64(),
     );
-    if let Some((url, public_key, body)) = envelope {
-        tokio::spawn(async move {
-            let result = client()
-                .post(url)
-                .header(
-                    "X-Sentry-Auth",
-                    format!("Sentry sentry_version=7, sentry_key={public_key}"),
-                )
-                .header("Content-Type", "application/x-sentry-envelope")
-                .body(body)
-                .send()
-                .await;
-            match result {
-                Ok(resp) if resp.status().is_success() => {}
-                Ok(resp) => {
-                    tracing::debug!("sentry performance ingest: HTTP {}", resp.status())
-                }
-                Err(e) => tracing::debug!("sentry performance send failed: {e}"),
-            }
-        });
-    }
     response
+}
+
+/// Send one transaction envelope to Sentry/bugs (fire-and-forget, sampled).
+#[allow(clippy::too_many_arguments)]
+pub fn record_transaction(
+    dsn: &str,
+    environment: &str,
+    sample_rate: f32,
+    name: &str,
+    op: &str,
+    method: &str,
+    status: &str,
+    duration_secs: f64,
+) {
+    if dsn.is_empty() || sample_rate <= 0.0 {
+        return;
+    }
+    let event_id = Uuid::new_v4();
+    if sample_rate < 1.0 && f32::from(event_id.as_bytes()[0]) / 256.0 >= sample_rate {
+        return;
+    }
+    let Some((url, public_key, body)) = build_envelope(
+        dsn,
+        name,
+        op,
+        method,
+        status,
+        environment,
+        duration_secs,
+        event_id,
+    ) else {
+        return;
+    };
+    tokio::spawn(async move {
+        let result = client()
+            .post(url)
+            .header(
+                "X-Sentry-Auth",
+                format!("Sentry sentry_version=7, sentry_key={public_key}"),
+            )
+            .header("Content-Type", "application/x-sentry-envelope")
+            .body(body)
+            .send()
+            .await;
+        match result {
+            Ok(resp) if resp.status().is_success() => {}
+            Ok(resp) => tracing::debug!("sentry performance ingest: HTTP {}", resp.status()),
+            Err(e) => tracing::debug!("sentry performance send failed: {e}"),
+        }
+    });
 }
 
 fn status_name(status: axum::http::StatusCode) -> &'static str {
@@ -112,13 +149,15 @@ fn status_name(status: axum::http::StatusCode) -> &'static str {
 }
 
 /// Build `(url, sentry_key, envelope_bytes)` for one transaction.
+#[allow(clippy::too_many_arguments)]
 fn build_envelope(
     dsn: &str,
+    name: &str,
+    op: &str,
     method: &str,
-    route: &str,
-    duration_secs: f64,
     status: &str,
     environment: &str,
+    duration_secs: f64,
     event_id: Uuid,
 ) -> Option<(String, String, Vec<u8>)> {
     let parsed = reqwest::Url::parse(dsn).ok()?;
@@ -137,7 +176,7 @@ fn build_envelope(
     let timestamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
     let transaction = json!({
         "event_id": event_id_simple,
-        "transaction": format!("{method} {route}"),
+        "transaction": name,
         // bugs.gunlinux.ru computes duration as (timestamp_as_f64 - start_timestamp),
         // where timestamp is an RFC 3339 string (so as_f64() = 0.0).
         "start_timestamp": -duration_secs,
@@ -146,7 +185,7 @@ fn build_envelope(
         "environment": environment,
         "release": format!("server@{}", env!("CARGO_PKG_VERSION")),
         "contexts": {"trace": {
-            "op": "http.server",
+            "op": op,
             "status": status,
             "trace_id": trace_id,
         }},
@@ -173,11 +212,12 @@ mod tests {
         let id = Uuid::nil();
         let (url, key, body) = build_envelope(
             "https://abc123@bugs.gunlinux.ru/1",
+            "gunlinux.ru /{alias}",
+            "http.server",
             "GET",
-            "/{alias}",
-            0.0123,
             "ok",
             "production",
+            0.0123,
             id,
         )
         .unwrap();
@@ -191,7 +231,7 @@ mod tests {
         let item_header: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
         assert_eq!(item_header["type"], "transaction");
         let txn: serde_json::Value = serde_json::from_str(lines.next().unwrap()).unwrap();
-        assert_eq!(txn["transaction"], "GET /{alias}");
+        assert_eq!(txn["transaction"], "gunlinux.ru /{alias}");
         assert_eq!(txn["start_timestamp"], -0.0123);
         assert!(txn["timestamp"].as_str().unwrap().ends_with('Z'));
         assert_eq!(txn["contexts"]["trace"]["op"], "http.server");

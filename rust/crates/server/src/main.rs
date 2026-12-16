@@ -18,6 +18,8 @@ use persistence::repositories::{
 use web::app::AppState;
 use web::cache::Cache;
 
+mod db_perf;
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let settings = Arc::new(web::settings::get_settings().clone());
@@ -46,6 +48,11 @@ async fn main() -> anyhow::Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .with(tracing_subscriber::fmt::layer())
+        .with(db_perf::DbQueryLayer::new(
+            settings.sentry_dsn.clone(),
+            settings.env.clone(),
+            settings.sentry_traces_sample_rate,
+        ))
         .with(
             sentry::integrations::tracing::ErrorLayer::new()
                 .with_filter(tracing_subscriber::filter::LevelFilter::ERROR),
