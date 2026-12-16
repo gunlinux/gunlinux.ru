@@ -160,7 +160,7 @@ settings is informational only — `server` owns the real connection. The repo
   The builder stubs each workspace crate's manifest for layer caching (COPY
   manifest + mkdir/touch stub sources): **every workspace crate must be listed
   there**, or the stub `cargo build` fails to resolve the workspace.
-- **Deploys are automated:** pushing to `master` runs the `Rust` quality-gate
+- **Deploys are automated:** pushing to `main` runs the `Rust` quality-gate
   workflow (fmt, clippy, arch guard, test incl. postgres suite, browser-e2e);
   on success the `Deploy to Server` workflow builds the image, pushes it to
   the **public** Docker Hub repo `gunlinuxloki/gunlinux.ru` tagged with the
@@ -174,5 +174,5 @@ settings is informational only — `server` owns the real connection. The repo
   root edit, rollback).
 - `app/static/dist` is gitignored build output — CI builds CSS before tests
   and before the Docker build; the image `COPY`s it in.
-- Do not push to `origin/master` without the user asking — every master push
+- Do not push to `origin/main` without the user asking — every main push
   deploys to production.

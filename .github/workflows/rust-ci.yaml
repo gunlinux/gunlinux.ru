@@ -1,8 +1,8 @@
 name: Rust
 
 # Quality gate for the Rust (axum) workspace. Runs on every push/PR; the
-# "Deploy to Server" workflow triggers on this workflow's success on master
-# (workflow_run), so anything merged to master that passes here ships.
+# "Deploy to Server" workflow triggers on this workflow's success on main
+# (workflow_run), so anything merged to main that passes here ships.
 #
 # The default test suite serves the real esbuild bundle from app/static/dist
 # (gitignored), so CI builds the CSS before running cargo tests.

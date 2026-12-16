@@ -1,6 +1,6 @@
 name: Deploy to Server
 
-# Fires when the "Rust" quality-gate workflow passes on master: build the
+# Fires when the "Rust" quality-gate workflow passes on main: build the
 # Docker image, push it to Docker Hub tagged with the commit short SHA (plus
 # `latest`), then run .github/deploy.sh on the production server over SSH.
 #
@@ -10,7 +10,7 @@ name: Deploy to Server
 on:
   workflow_run:
     workflows: ["Rust"]
-    branches: [master]
+    branches: [main]
     types:
       - completed
 

@@ -1,7 +1,7 @@
 # Production deployment — gunlinux.ru (Rust container)
 
 How the Rust (axum) app ships to production. The deploy is **automated**:
-pushing to `master` runs the "Rust" quality gate; when it passes, the
+pushing to `main` runs the "Rust" quality gate; when it passes, the
 "Deploy to Server" workflow builds the Docker image, pushes it to
 **Docker Hub** tagged with the commit short SHA (plus `latest`), then runs
 `.github/deploy.sh` on the server over SSH. This document is the runbook for
@@ -20,14 +20,14 @@ what happens around that automation and how to roll back.
 ## Topology after cutover
 
 ```
-GitHub push to master
+GitHub push to main
   └─ "Rust" workflow (fmt, clippy, tests, postgres-parity, browser-e2e)
       └─ on success: "Deploy to Server" workflow
           ├─ make css-build
           ├─ docker build (rust/Dockerfile, multi-stage) → push
           │    gunlinuxloki/gunlinux.ru:<sha7>  +  :latest   (public image)
           └─ ssh loki@gunlinux.ru:187 → bash .github/deploy.sh
-               ├─ git fetch + reset --hard origin/master   (guard: rust/ + deploy/ present)
+               ├─ git fetch + reset --hard origin/main   (guard: rust/ + deploy/ present)
                ├─ append DATABASE_URL to .env if missing   (Flask-name → Rust-name)
                ├─ unquote .env values                      (docker --env-file keeps quotes)
                ├─ extract app/static/dist from the image   (server has no npm; nginx serves from disk)
@@ -83,11 +83,11 @@ ssh gunlinux '
 
 ## Phase 2 — Deploy
 
-Push to master and let the pipeline run (or run `.github/deploy.sh` manually
+Push to main and let the pipeline run (or run `.github/deploy.sh` manually
 with `DEPLOY_TAG=<sha7>` exported — idempotent, same end state):
 
 ```bash
-git push origin master
+git push origin main
 # Watch in GitHub Actions: "Rust" → "Deploy to Server".
 ```
 

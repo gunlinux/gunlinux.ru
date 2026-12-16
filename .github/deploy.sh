@@ -14,7 +14,7 @@
 set -euo pipefail
 
 REPO_DIR="/home/loki/www/gunlinux.ru"
-BRANCH="master"
+BRANCH="main"
 IMAGE="gunlinuxloki/gunlinux.ru"
 OLD_UNIT="gunlinux.ru"   # legacy Python/gunicorn unit (file kept for rollback)
 NEW_UNIT="gunlinux-ru"
@@ -32,7 +32,7 @@ git fetch --all
 git reset --hard "origin/$BRANCH"
 
 # Guard: refuse to run if the checkout lacks the deploy artifacts (protects
-# against running this script against a pre-cutover master).
+# against running this script against a pre-cutover main).
 if [ ! -f rust/Cargo.toml ] || [ ! -f deploy/gunlinux-ru.service ]; then
     echo "ERROR: origin/$BRANCH lacks rust/ or deploy/gunlinux-ru.service — refusing to deploy." >&2
     exit 1
