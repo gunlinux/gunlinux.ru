@@ -64,6 +64,7 @@ only — SQLite support was removed) and is usually supplied by the repo `.env`
 | `JWT_ALGORITHM`      | `HS256`                        | JWT signing algorithm                                |
 | `JWT_EXPIRE_MINUTES` | `1440`                         | JWT lifetime in minutes                              |
 | `SENTRY_DSN`         | *(unset — reporting disabled)* | Sentry DSN (`https://<key>@bugs.gunlinux.ru/<id>`); when set, panic/ERROR events are sent |
+| `SENTRY_TRACES_SAMPLE_RATE` | `1.0`                  | Fraction of HTTP requests sent to Sentry as performance transactions (`0.0` disables them) |
 
 A `.env` file in the working directory is also loaded (via `dotenvy`).
 

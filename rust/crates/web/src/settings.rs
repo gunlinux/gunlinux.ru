@@ -28,6 +28,8 @@ pub struct Settings {
     pub redis_url: Option<String>,
     /// Sentry DSN; error reporting is disabled when unset.
     pub sentry_dsn: Option<String>,
+    /// Fraction of HTTP requests sampled as Sentry performance transactions.
+    pub sentry_traces_sample_rate: f32,
 }
 
 impl Default for Settings {
@@ -41,6 +43,7 @@ impl Default for Settings {
             jwt_expire_minutes: 60 * 24,
             redis_url: None,
             sentry_dsn: None,
+            sentry_traces_sample_rate: 1.0,
         }
     }
 }
@@ -88,5 +91,6 @@ mod tests {
         assert_eq!(s.jwt_expire_minutes, 1440);
         assert_eq!(s.redis_url, None);
         assert_eq!(s.sentry_dsn, None);
+        assert_eq!(s.sentry_traces_sample_rate, 1.0);
     }
 }

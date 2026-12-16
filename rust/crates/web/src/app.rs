@@ -7,9 +7,11 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use axum::extract::Request;
 use axum::routing::{get, post};
 use axum::Router;
 use minijinja::{Environment, Value};
+use sentry::integrations::tower::{NewSentryLayer, SentryHttpLayer};
 use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
@@ -120,6 +122,8 @@ pub fn build_app_with_static(state: AppState, static_dir: &str) -> Router {
             analytics::track_visit,
         ))
         .layer(TraceLayer::new_for_http())
+        .layer(SentryHttpLayer::new().enable_transaction())
+        .layer(NewSentryLayer::<Request>::new_from_top())
         .with_state(state)
 }
 
