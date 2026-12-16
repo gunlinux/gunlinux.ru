@@ -32,9 +32,7 @@ async fn main() -> anyhow::Result<()> {
             // workspace already compiles `ring` (via sqlx/rustls).
             #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
-            let mut options = sentry::ClientOptions::new()
-                .environment(settings.env.clone())
-                .traces_sample_rate(settings.sentry_traces_sample_rate);
+            let mut options = sentry::ClientOptions::new().environment(settings.env.clone());
             if let Some(release) = sentry::release_name!() {
                 options = options.release(release);
             }

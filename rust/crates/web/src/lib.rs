@@ -8,6 +8,7 @@ pub mod app;
 pub mod auth;
 pub mod cache;
 pub mod error;
+pub mod performance;
 pub mod routes;
 pub mod settings;
 pub mod templates;

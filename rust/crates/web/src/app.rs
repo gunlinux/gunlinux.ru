@@ -7,17 +7,16 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::Request;
 use axum::routing::{get, post};
 use axum::Router;
 use minijinja::{Environment, Value};
-use sentry::integrations::tower::{NewSentryLayer, SentryHttpLayer};
 use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
 use crate::admin;
 use crate::analytics;
 use crate::cache::Cache;
+use crate::performance;
 use crate::routes;
 use crate::settings::Settings;
 use crate::templates::build_env;
@@ -122,8 +121,10 @@ pub fn build_app_with_static(state: AppState, static_dir: &str) -> Router {
             analytics::track_visit,
         ))
         .layer(TraceLayer::new_for_http())
-        .layer(SentryHttpLayer::new().enable_transaction())
-        .layer(NewSentryLayer::<Request>::new_from_top())
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            performance::track_request,
+        ))
         .with_state(state)
 }
 
