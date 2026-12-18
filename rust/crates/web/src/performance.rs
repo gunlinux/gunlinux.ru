@@ -65,10 +65,15 @@ pub async fn track_request(
         .get::<MatchedPath>()
         .map(|path| path.as_str().to_string())
         .unwrap_or_else(|| request.uri().path().to_string());
-    let name = format!("{host} {route}");
+    let mut name = format!("{host} {route}");
 
     let start = Instant::now();
     let response = next.run(request).await;
+    // Collapse every 404 (unknown slugs and scanner paths) into one transaction
+    // instead of one metric per requested URL.
+    if response.status() == axum::http::StatusCode::NOT_FOUND {
+        name = format!("{host} 404");
+    }
     record_transaction(
         &dsn,
         &state.settings.env,
