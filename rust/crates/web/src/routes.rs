@@ -28,6 +28,10 @@ use crate::cache::{htmx_key_builder, static_key_builder, Cache, CachedResponse};
 use crate::error::WebError;
 use crate::templates::{render, PostView};
 
+pub async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "status": "ok" }))
+}
+
 /// `text/plain` with charset appended.
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
 const TEXT_HTML: &str = "text/html; charset=utf-8";

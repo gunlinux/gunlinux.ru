@@ -103,6 +103,7 @@ pub fn build_app_with_static(state: AppState, static_dir: &str) -> Router {
 
     Router::new()
         .route("/", get(routes::index))
+        .route("/health", get(routes::health))
         .route("/posts", get(routes::posts))
         .route("/hx/icons", get(routes::icons_hx))
         .route("/robots.txt", get(routes::robots))
